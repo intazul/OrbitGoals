@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { AppSettings, UserProfile, SecurityConfig, Goal, Habit } from '../types';
+import { AppSettings, UserProfile, SecurityConfig, Goal, Habit, TodoItem } from '../types';
 import { storage } from '../utils/storage';
 import { sound, triggerHaptic } from '../utils/sound';
 import { downloadCalendarICS } from '../utils/calendarExport';
@@ -56,6 +56,7 @@ interface SettingsScreenProps {
   onRestoreBackup?: (backupData: {
     goals: Goal[];
     habits: Habit[];
+    todos?: TodoItem[];
     profile: UserProfile;
     settings: AppSettings;
     security: SecurityConfig;
@@ -622,8 +623,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
           <div className="grid grid-cols-3 gap-2 pt-1">
             {[
+              { id: 'light' as const, label: 'Light (B&W)', desc: 'Pure White · Default', icon: Sun },
               { id: 'dark' as const, label: 'Dark (B&W)', desc: 'Pitch Black', icon: Moon },
-              { id: 'light' as const, label: 'Light (B&W)', desc: 'Pure White', icon: Sun },
               { id: 'system' as const, label: 'System', desc: 'Auto Match', icon: Sliders },
             ].map((t) => {
               const Icon = t.icon;

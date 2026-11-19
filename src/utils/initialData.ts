@@ -303,7 +303,7 @@ export const INITIAL_CHALLENGES: CommunityChallenge[] = [
 ];
 
 export const INITIAL_SETTINGS: AppSettings = {
-  theme: 'dark',
+  theme: 'light',
   soundEnabled: true,
   hapticsEnabled: true,
   lowPowerMode: false,
@@ -314,6 +314,7 @@ export const INITIAL_SETTINGS: AppSettings = {
   fastTapMode: false,
   goalXpPerStep: 50,
   habitXpPerSet: 10,
+  cardViewMode: 'grid',
 };
 
 export const INITIAL_CAPSULES: TimeCapsule[] = [

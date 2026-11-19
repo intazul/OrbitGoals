@@ -79,6 +79,19 @@ export interface Goal {
   createdAt: string;
 }
 
+export type TodoPriority = 'high' | 'medium' | 'low';
+
+export interface TodoItem {
+  id: string;
+  title: string;
+  notes?: string;
+  completed: boolean;
+  priority: TodoPriority;
+  dueDate?: string; // ISO 'YYYY-MM-DD'
+  createdAt: string;
+  completedAt?: string;
+}
+
 export interface AvatarItem {
   id: string;
   name: string;
@@ -249,5 +262,6 @@ export interface AppSettings {
   pedometerDailyGoal?: number;
   pedometerSensitivity?: 'high' | 'normal' | 'low';
   pedometerAutoSync?: boolean;
+  cardViewMode?: 'list' | 'grid';
 }
 

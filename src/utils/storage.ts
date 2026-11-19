@@ -1,10 +1,11 @@
-import { Goal, Habit, UserProfile, AvatarItem, CommunityChallenge, AppSettings, DailyReflection, SecurityConfig, TimeCapsule, ReversePenaltyRecord } from '../types';
+import { Goal, Habit, TodoItem, UserProfile, AvatarItem, CommunityChallenge, AppSettings, DailyReflection, SecurityConfig, TimeCapsule, ReversePenaltyRecord } from '../types';
 import { INITIAL_GOALS, INITIAL_HABITS, INITIAL_USER_PROFILE, AVATAR_CATALOG, INITIAL_CHALLENGES, INITIAL_SETTINGS, DEFAULT_SECURITY, INITIAL_CAPSULES } from './initialData';
 import { generateRandomGamerTag } from './gamerNames';
 
 const KEYS = {
   GOALS: 'orbitgoals_data_goals_v3',
   HABITS: 'orbitgoals_data_habits_v2',
+  TODOS: 'orbitgoals_data_todos_v1',
   PROFILE: 'orbitgoals_data_profile_v2',
   SECURITY: 'orbitgoals_data_security_v1',
   AVATARS: 'orbitgoals_data_avatars_v1',
@@ -14,6 +15,7 @@ const KEYS = {
   CAPSULES: 'orbitgoals_data_capsules_v1',
   REVERSE_HISTORY: 'orbitgoals_reverse_penalties_v1',
   REVERSE_ZONE: 'orbitgoals_reverse_zone_active_v1',
+  LIGHT_MIGRATED: 'orbitgoals_light_default_v1',
 };
 
 export const storage = {
@@ -115,6 +117,40 @@ export const storage = {
   saveHabits(habits: Habit[]) {
     try {
       localStorage.setItem(KEYS.HABITS, JSON.stringify(habits));
+    } catch {
+      // ignore
+    }
+  },
+
+  getTodos(): TodoItem[] {
+    try {
+      const data = localStorage.getItem(KEYS.TODOS);
+      if (data) {
+        const parsed = JSON.parse(data);
+        if (Array.isArray(parsed)) {
+          return parsed
+            .filter((t): t is Partial<TodoItem> => t !== null && typeof t === 'object')
+            .map((t: Partial<TodoItem>) => ({
+              id: t.id || `todo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              title: typeof t.title === 'string' ? t.title : 'Untitled Task',
+              notes: typeof t.notes === 'string' ? t.notes : '',
+              completed: Boolean(t.completed),
+              priority: t.priority === 'high' || t.priority === 'low' ? t.priority : 'medium',
+              dueDate: typeof t.dueDate === 'string' && t.dueDate ? t.dueDate : undefined,
+              createdAt: typeof t.createdAt === 'string' ? t.createdAt : new Date().toISOString(),
+              completedAt: typeof t.completedAt === 'string' ? t.completedAt : undefined,
+            }));
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  },
+
+  saveTodos(todos: TodoItem[]) {
+    try {
+      localStorage.setItem(KEYS.TODOS, JSON.stringify(todos));
     } catch {
       // ignore
     }
@@ -232,13 +268,26 @@ export const storage = {
       const data = localStorage.getItem(KEYS.SETTINGS);
       if (data) {
         const parsed = JSON.parse(data);
+        const migrated = localStorage.getItem(KEYS.LIGHT_MIGRATED) === '1';
+        let nextTheme = parsed.theme;
+        if (!migrated) {
+          nextTheme = 'light';
+          localStorage.setItem(KEYS.LIGHT_MIGRATED, '1');
+          localStorage.setItem(
+            KEYS.SETTINGS,
+            JSON.stringify({ ...INITIAL_SETTINGS, ...parsed, theme: 'light' })
+          );
+        }
         return {
           ...INITIAL_SETTINGS,
           ...parsed,
+          theme: nextTheme || 'light',
+          cardViewMode: parsed.cardViewMode === 'list' ? 'list' : 'grid',
           goalXpPerStep: typeof parsed.goalXpPerStep === 'number' ? parsed.goalXpPerStep : 50,
           habitXpPerSet: typeof parsed.habitXpPerSet === 'number' ? parsed.habitXpPerSet : 10,
         };
       }
+      localStorage.setItem(KEYS.LIGHT_MIGRATED, '1');
     } catch {
       // ignore
     }
@@ -547,6 +596,7 @@ export const storage = {
       timestamp: Date.now(),
       goals: this.getGoals(),
       habits: this.getHabits(),
+      todos: this.getTodos(),
       profile: this.getProfile(),
       security: this.getSecurity(),
       avatars: this.getAvatarCatalog(),
@@ -561,10 +611,11 @@ export const storage = {
   importFullBackup(jsonString: string): {
     success: boolean;
     error?: string;
-    counts?: { goals: number; habits: number; profileName?: string };
+    counts?: { goals: number; habits: number; todos?: number; profileName?: string };
     data?: {
       goals: Goal[];
       habits: Habit[];
+      todos: TodoItem[];
       profile: UserProfile;
       settings: AppSettings;
       security: SecurityConfig;
@@ -587,6 +638,10 @@ export const storage = {
       // Restore Habits
       if (Array.isArray(backup.habits)) {
         this.saveHabits(backup.habits);
+      }
+      // Restore Todos
+      if (Array.isArray(backup.todos)) {
+        this.saveTodos(backup.todos);
       }
       // Restore Profile
       if (backup.profile && typeof backup.profile === 'object') {
@@ -619,6 +674,7 @@ export const storage = {
 
       const restoredGoals = this.getGoals();
       const restoredHabits = this.getHabits();
+      const restoredTodos = this.getTodos();
       const restoredProfile = this.getProfile();
       const restoredSettings = this.getSettings();
       const restoredSecurity = this.getSecurity();
@@ -628,11 +684,13 @@ export const storage = {
         counts: {
           goals: restoredGoals.length,
           habits: restoredHabits.length,
+          todos: restoredTodos.length,
           profileName: restoredProfile.name || 'User',
         },
         data: {
           goals: restoredGoals,
           habits: restoredHabits,
+          todos: restoredTodos,
           profile: restoredProfile,
           settings: restoredSettings,
           security: restoredSecurity,
@@ -647,6 +705,7 @@ export const storage = {
   resetToDefault() {
     localStorage.removeItem(KEYS.GOALS);
     localStorage.removeItem(KEYS.HABITS);
+    localStorage.removeItem(KEYS.TODOS);
     localStorage.removeItem(KEYS.PROFILE);
     localStorage.removeItem(KEYS.SECURITY);
     localStorage.removeItem(KEYS.AVATARS);
