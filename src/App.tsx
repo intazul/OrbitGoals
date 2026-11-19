@@ -1226,6 +1226,30 @@ export default function App() {
     triggerHaptic('light');
   };
 
+  const handleMoveTodo = (index: number, direction: -1 | 1) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= todos.length) return;
+    const next = [...todos];
+    const [moved] = next.splice(index, 1);
+    next.splice(targetIdx, 0, moved);
+    updateTodos(next);
+    sound.playPop();
+    triggerHaptic('light');
+  };
+
+  const handleReorderTodoByIds = (sourceId: string, targetId: string) => {
+    if (!sourceId || !targetId || sourceId === targetId) return;
+    const fromIdx = todos.findIndex((t) => t.id === sourceId);
+    const toIdx = todos.findIndex((t) => t.id === targetId);
+    if (fromIdx < 0 || toIdx < 0) return;
+    const next = [...todos];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    updateTodos(next);
+    sound.playPop();
+    triggerHaptic('light');
+  };
+
   // Filtered habits/goals/todos for dashboard list (preserving custom rearranged order)
   const filteredHabits = useMemo(() => {
     if (isRearranging) return habits;
@@ -1247,6 +1271,7 @@ export default function App() {
   }, [goals, searchQuery, isRearranging]);
 
   const filteredTodos = useMemo(() => {
+    if (isRearranging) return todos;
     const q = searchQuery.trim().toLowerCase();
     return todos.filter(
       (t) =>
@@ -1254,7 +1279,7 @@ export default function App() {
         t.title.toLowerCase().includes(q) ||
         (t.notes && t.notes.toLowerCase().includes(q))
     );
-  }, [todos, searchQuery]);
+  }, [todos, searchQuery, isRearranging]);
 
   // 7-Day Monochrome Rhythm Matrix
   const weeklyRhythm = useMemo(() => {
@@ -2242,65 +2267,61 @@ export default function App() {
                       )}
                     </div>
 
-                    {(activeTab === 'habits' || activeTab === 'goals') && (
-                      <>
-                        {/* Card Layout Switcher: List vs 2-Col Square Cards */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const nextMode = cardViewMode === 'grid' ? 'list' : 'grid';
-                            updateSettings({ cardViewMode: nextMode });
-                            sound.playPop();
-                            triggerHaptic('light');
-                          }}
-                          className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition-all min-h-[44px] ${
-                            cardViewMode === 'grid'
-                              ? 'bg-primary text-on-primary border-primary shadow-xs'
-                              : 'bg-surface-container border-outline-variant/40 text-on-surface hover:bg-surface-container-high'
-                          }`}
-                          title={cardViewMode === 'grid' ? 'Switch to list view' : 'Switch to 2-per-row square cards'}
-                        >
-                          {cardViewMode === 'grid' ? (
-                            <LayoutGrid className="w-3.5 h-3.5" />
-                          ) : (
-                            <List className="w-3.5 h-3.5" />
-                          )}
-                          <span className="hidden xs:inline">
-                            {cardViewMode === 'grid' ? '2×2' : 'List'}
-                          </span>
-                        </button>
+                    {/* Card Layout Switcher: List vs 2-Col Square Cards */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextMode = cardViewMode === 'grid' ? 'list' : 'grid';
+                        updateSettings({ cardViewMode: nextMode });
+                        sound.playPop();
+                        triggerHaptic('light');
+                      }}
+                      className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition-all min-h-[44px] ${
+                        cardViewMode === 'grid'
+                          ? 'bg-primary text-on-primary border-primary shadow-xs'
+                          : 'bg-surface-container border-outline-variant/40 text-on-surface hover:bg-surface-container-high'
+                      }`}
+                      title={cardViewMode === 'grid' ? 'Switch to list view' : 'Switch to 2-per-row square cards'}
+                    >
+                      {cardViewMode === 'grid' ? (
+                        <LayoutGrid className="w-3.5 h-3.5" />
+                      ) : (
+                        <List className="w-3.5 h-3.5" />
+                      )}
+                      <span className="hidden xs:inline">
+                        {cardViewMode === 'grid' ? '2×2' : 'List'}
+                      </span>
+                    </button>
 
-                        {/* Rearrange Option Toggle */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsRearranging((prev) => {
-                              const next = !prev;
-                              if (next) {
-                                setSearchQuery('');
-                                setHabitFilter('all');
-                              }
-                              return next;
-                            });
-                            sound.playPop();
-                            triggerHaptic('light');
-                          }}
-                          className={`px-2.5 py-2 rounded-xl border text-[11px] font-black flex items-center gap-1.5 shrink-0 cursor-pointer transition-all min-h-[44px] ${
-                            isRearranging
-                              ? 'bg-primary text-on-primary border-primary shadow-xs'
-                              : 'bg-surface-container border-outline-variant/40 text-on-surface hover:bg-surface-container-high'
-                          }`}
-                          title="Rearrange items as compact 2-per-row square cards"
-                        >
-                          <Move className="w-3.5 h-3.5" />
-                          <span>{isRearranging ? 'Done' : 'Rearrange'}</span>
-                        </button>
-                      </>
-                    )}
+                    {/* Rearrange Option Toggle */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsRearranging((prev) => {
+                          const next = !prev;
+                          if (next) {
+                            setSearchQuery('');
+                            setHabitFilter('all');
+                          }
+                          return next;
+                        });
+                        sound.playPop();
+                        triggerHaptic('light');
+                      }}
+                      className={`px-2.5 py-2 rounded-xl border text-[11px] font-black flex items-center gap-1.5 shrink-0 cursor-pointer transition-all min-h-[44px] ${
+                        isRearranging
+                          ? 'bg-primary text-on-primary border-primary shadow-xs'
+                          : 'bg-surface-container border-outline-variant/40 text-on-surface hover:bg-surface-container-high'
+                      }`}
+                      title="Rearrange items as compact 2-per-row square cards"
+                    >
+                      <Move className="w-3.5 h-3.5" />
+                      <span>{isRearranging ? 'Done' : 'Rearrange'}</span>
+                    </button>
                   </div>
 
                   {/* Rearrange Banner Hint (when Rearrange Mode is Active) */}
-                  {isRearranging && (activeTab === 'habits' || activeTab === 'goals') && (
+                  {isRearranging && (
                     <div className="px-3 py-2 rounded-xl bg-primary text-on-primary flex items-center justify-between gap-2 text-[11px] font-bold shadow-xs">
                       <span className="truncate">
                         Drag or tap ← / → on square cards to rearrange
@@ -2379,7 +2400,7 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* HABITS TAB CONTENT - Pure Monochrome Rows OR 2-Per-Row Smaller Square Cards / Rearrange */}
+                {/* HABITS TAB CONTENT - Analytic Monochrome 2-Per-Row Square Cards OR List Rows */}
                 {activeTab === 'habits' && (
                   <>
                     {isRearranging || cardViewMode === 'grid' ? (
@@ -2391,6 +2412,11 @@ export default function App() {
                           const current = typeof habit.todayProgress === 'number' ? habit.todayProgress : (isDoneToday ? target : 0);
                           const pct = isSets ? Math.min(100, Math.round((current / target) * 100)) : (isDoneToday ? 100 : 0);
                           const isDragTarget = dragOverId === habit.id && draggedId !== habit.id;
+                          const habitXp = habit.xpPerSet || XP_PER_HABIT;
+                          const completedSet = new Set(habit.completedDates || []);
+                          const weeklyDoneCount = weekDays.filter((d) => completedSet.has(d.dateStr)).length;
+                          const totalLogged = (habit.completedDates || []).length;
+                          const bestStreak = Math.max(habit.bestStreak || 0, habit.streakDays || 0);
 
                           return (
                             <motion.div
@@ -2426,17 +2452,17 @@ export default function App() {
                                 sound.playPop();
                                 triggerHaptic('light');
                               }}
-                              className={`noir-card aspect-square rounded-2xl border p-2.5 shadow-xs flex flex-col justify-between transition-all ${
+                              className={`noir-card relative min-h-[176px] rounded-2xl border p-3 shadow-xs flex flex-col justify-between gap-2 transition-all overflow-hidden ${
                                 isRearranging ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
                               } ${
                                 isDragTarget
                                   ? 'border-2 border-primary bg-surface-container-high scale-[1.02]'
                                   : isDoneToday
-                                  ? 'bg-surface-container border-primary/50'
-                                  : 'bg-surface-container-low border-outline-variant/40 hover:border-primary/50'
+                                  ? 'bg-gradient-to-b from-surface-container to-surface-container-low border-primary/60 shadow-sm'
+                                  : 'bg-gradient-to-b from-surface to-surface-container-low border-outline-variant/45 hover:border-primary/60 hover:shadow-sm'
                               }`}
                             >
-                              {/* Top Row of Square Card */}
+                              {/* Top Row: Quick Check / Order Handle + Micro Progress Ring & Icon */}
                               <div className="flex items-center justify-between gap-1.5">
                                 {isRearranging ? (
                                   <div className="flex items-center gap-1">
@@ -2467,21 +2493,48 @@ export default function App() {
                                   </button>
                                 )}
 
-                                <div
-                                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border ${
-                                    isDoneToday
-                                      ? 'bg-primary text-on-primary border-primary'
-                                      : 'bg-surface-container-high text-on-surface border-outline-variant/40'
-                                  }`}
-                                >
-                                  <GoalIcon iconId={habit.icon} className="w-3.5 h-3.5" />
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  {/* Micro SVG Completion Ring */}
+                                  <div className="relative w-7 h-7 flex items-center justify-center">
+                                    <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
+                                      <path
+                                        className="text-surface-container-highest"
+                                        strokeWidth="3.5"
+                                        stroke="currentColor"
+                                        fill="none"
+                                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                      />
+                                      <path
+                                        className="text-primary transition-all duration-300"
+                                        strokeDasharray={`${pct}, 100`}
+                                        strokeLinecap="round"
+                                        strokeWidth="3.5"
+                                        stroke="currentColor"
+                                        fill="none"
+                                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                      />
+                                    </svg>
+                                    <span className="absolute text-[8px] font-mono font-black tabular-nums text-on-surface leading-none">
+                                      {pct}
+                                    </span>
+                                  </div>
+
+                                  <div
+                                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border ${
+                                      isDoneToday
+                                        ? 'bg-primary text-on-primary border-primary'
+                                        : 'bg-surface-container-high text-on-surface border-outline-variant/40'
+                                    }`}
+                                  >
+                                    <GoalIcon iconId={habit.icon} className="w-3.5 h-3.5" />
+                                  </div>
                                 </div>
                               </div>
 
-                              {/* Center Title & Streak */}
-                              <div className="min-w-0 my-auto py-1 space-y-1">
+                              {/* Title + Key Analytic Telemetry */}
+                              <div className="min-w-0 space-y-1">
                                 <span
-                                  className={`text-xs font-black leading-snug line-clamp-2 block ${
+                                  className={`text-[13px] font-black leading-tight line-clamp-2 block ${
                                     isDoneToday && !isRearranging
                                       ? 'line-through text-on-surface-variant'
                                       : 'text-on-surface'
@@ -2489,21 +2542,31 @@ export default function App() {
                                 >
                                   {habit.title}
                                 </span>
-                                <div className="flex items-center gap-1.5 text-[10px] font-mono text-on-surface-variant tabular-nums">
-                                  <span className="font-black text-on-surface">{pct}%</span>
-                                  {habit.streakDays > 0 && (
-                                    <>
-                                      <span>·</span>
-                                      <span className="inline-flex items-center gap-0.5 font-bold">
-                                        <Flame className="w-2.5 h-2.5 fill-current text-on-surface" />
-                                        {habit.streakDays}d
-                                      </span>
-                                    </>
-                                  )}
+
+                                <div className="flex items-center gap-1 text-[10px] font-mono text-on-surface-variant tabular-nums truncate">
+                                  <span className="inline-flex items-center gap-0.5 font-black text-on-surface">
+                                    <Flame className="w-2.5 h-2.5 fill-current" />
+                                    {habit.streakDays}d
+                                  </span>
+                                  <span>·</span>
+                                  <span>Best {bestStreak}d</span>
+                                  <span>·</span>
+                                  <span>{totalLogged}×</span>
                                 </div>
+
+                                {isSets && !isRearranging && (
+                                  <div className="text-[10px] font-mono font-bold text-on-surface-variant tabular-nums truncate">
+                                    {current.toLocaleString()} / {target.toLocaleString()} {habit.unit || 'sets'} · +{habitXp} XP
+                                  </div>
+                                )}
+                                {!isSets && !isRearranging && (
+                                  <div className="text-[10px] font-mono text-on-surface-variant capitalize truncate">
+                                    {habit.timeOfDay || 'anytime'} · +{habitXp} XP
+                                  </div>
+                                )}
                               </div>
 
-                              {/* Bottom Section: Reorder Buttons OR Monochrome Bar */}
+                              {/* Bottom Section: Reorder Controls OR 7-Day Consistency Matrix + Bar */}
                               {isRearranging ? (
                                 <div className="flex items-center gap-1.5 pt-1">
                                   <button
@@ -2532,18 +2595,48 @@ export default function App() {
                                   </button>
                                 </div>
                               ) : (
-                                <div className="space-y-1">
-                                  <div className="w-full bg-surface-container-highest rounded-full h-1.5 overflow-hidden">
-                                    <div
-                                      className={`h-full rounded-full transition-all duration-300 bg-primary ${
-                                        pct === 100 ? 'noir-shimmer' : ''
-                                      }`}
-                                      style={{ width: `${pct}%` }}
-                                    />
+                                <div className="space-y-1.5 pt-1 border-t border-outline-variant/25">
+                                  {/* 7-Day Monochrome Consistency Matrix */}
+                                  <div className="flex items-center justify-between gap-1">
+                                    <div className="flex items-center gap-[3px] flex-1">
+                                      {weekDays.map((d) => {
+                                        const doneOnDay = completedSet.has(d.dateStr);
+                                        return (
+                                          <div
+                                            key={d.dateStr}
+                                            title={`${d.dayLetter} (${d.dateStr}): ${doneOnDay ? 'Completed' : 'Missed'}`}
+                                            className="flex-1 flex flex-col items-center gap-0.5"
+                                          >
+                                            <div
+                                              className={`w-full h-1.5 rounded-sm transition-colors ${
+                                                doneOnDay
+                                                  ? 'bg-primary'
+                                                  : d.isToday
+                                                  ? 'bg-outline-variant/70'
+                                                  : 'bg-surface-container-highest'
+                                              }`}
+                                            />
+                                            <span
+                                              className={`text-[7px] font-mono leading-none ${
+                                                d.isToday
+                                                  ? 'font-black text-on-surface'
+                                                  : 'text-on-surface-variant/70'
+                                              }`}
+                                            >
+                                              {d.dayLetter}
+                                            </span>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                    <span className="text-[9px] font-mono font-black tabular-nums text-on-surface shrink-0 ml-1">
+                                      {weeklyDoneCount}/7
+                                    </span>
                                   </div>
+
                                   {isReverseZone && (
-                                    <span className="text-[9px] font-mono font-bold text-on-surface-variant block truncate">
-                                      {isDoneToday ? 'Shielded' : `-${habit.xpPerSet || XP_PER_HABIT} XP risk`}
+                                    <span className="text-[9px] font-mono font-black text-on-surface block truncate">
+                                      {isDoneToday ? `Shielded · +${habitXp} XP` : `At Risk · -${habitXp} XP`}
                                     </span>
                                   )}
                                 </div>
@@ -2737,7 +2830,7 @@ export default function App() {
                   </>
                 )}
 
-                {/* GOALS TAB CONTENT - Pure Monochrome Rows OR 2-Per-Row Smaller Square Cards / Rearrange */}
+                {/* GOALS TAB CONTENT - Analytic Monochrome 2-Per-Row Square Cards OR List Rows */}
                 {activeTab === 'goals' && (
                   <>
                     {isRearranging || cardViewMode === 'grid' ? (
@@ -2746,6 +2839,11 @@ export default function App() {
                           const target = typeof goal.targetValue === 'number' && !isNaN(goal.targetValue) && goal.targetValue > 0 ? goal.targetValue : 1;
                           const current = typeof goal.currentValue === 'number' && !isNaN(goal.currentValue) ? Math.max(0, goal.currentValue) : 0;
                           const pct = Math.min(100, Math.max(0, Math.round((current / target) * 100)));
+                          const remaining = Math.max(0, target - current);
+                          const subtasksTotal = (goal.subtasks || []).length;
+                          const subtasksDone = (goal.subtasks || []).filter((s) => s.completed).length;
+                          const recentHistory = (goal.history || []).slice(-6);
+                          const maxHistVal = Math.max(target, ...recentHistory.map((h) => h.value || 0), 1);
                           const isDragTarget = dragOverId === goal.id && draggedId !== goal.id;
 
                           return (
@@ -2782,15 +2880,17 @@ export default function App() {
                                 sound.playPop();
                                 triggerHaptic('light');
                               }}
-                              className={`noir-card aspect-square rounded-2xl border p-2.5 shadow-xs flex flex-col justify-between transition-all ${
+                              className={`noir-card relative min-h-[176px] rounded-2xl border p-3 shadow-xs flex flex-col justify-between gap-2 transition-all overflow-hidden ${
                                 isRearranging ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
                               } ${
                                 isDragTarget
                                   ? 'border-2 border-primary bg-surface-container-high scale-[1.02]'
-                                  : 'bg-surface-container-low border-outline-variant/40 hover:border-primary/50'
+                                  : pct === 100
+                                  ? 'bg-gradient-to-b from-surface-container to-surface-container-low border-primary/60 shadow-sm'
+                                  : 'bg-gradient-to-b from-surface to-surface-container-low border-outline-variant/45 hover:border-primary/60 hover:shadow-sm'
                               }`}
                             >
-                              {/* Top Row */}
+                              {/* Top Row: Icon + SVG Progress Ring */}
                               <div className="flex items-center justify-between gap-1.5">
                                 {isRearranging ? (
                                   <div className="flex items-center gap-1">
@@ -2810,21 +2910,84 @@ export default function App() {
                                     <GoalIcon iconId={goal.icon} className="w-3.5 h-3.5" />
                                   </div>
                                 )}
-                                <span className="text-[11px] font-mono font-black tabular-nums text-on-surface">
-                                  {pct}%
-                                </span>
+
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  {/* Mini Sparkbars from Recent History */}
+                                  {recentHistory.length > 1 && !isRearranging && (
+                                    <div className="flex items-end gap-[2px] h-5" title="Recent progress trend">
+                                      {recentHistory.map((h, i) => {
+                                        const barPct = Math.max(20, Math.round(((h.value || 0) / maxHistVal) * 100));
+                                        return (
+                                          <div
+                                            key={`${h.date}-${i}`}
+                                            className={`w-[3px] rounded-full ${
+                                              i === recentHistory.length - 1 ? 'bg-primary' : 'bg-outline-variant/70'
+                                            }`}
+                                            style={{ height: `${barPct}%` }}
+                                          />
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+
+                                  {/* Micro SVG Completion Ring */}
+                                  <div className="relative w-7 h-7 flex items-center justify-center">
+                                    <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
+                                      <path
+                                        className="text-surface-container-highest"
+                                        strokeWidth="3.5"
+                                        stroke="currentColor"
+                                        fill="none"
+                                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                      />
+                                      <path
+                                        className="text-primary transition-all duration-300"
+                                        strokeDasharray={`${pct}, 100`}
+                                        strokeLinecap="round"
+                                        strokeWidth="3.5"
+                                        stroke="currentColor"
+                                        fill="none"
+                                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                      />
+                                    </svg>
+                                    <span className="absolute text-[8px] font-mono font-black tabular-nums text-on-surface leading-none">
+                                      {pct}
+                                    </span>
+                                  </div>
+                                </div>
                               </div>
 
-                              {/* Center Title & Metrics */}
-                              <div className="min-w-0 my-auto py-1 space-y-0.5">
-                                <span className="text-xs font-black text-on-surface leading-snug line-clamp-2 block">
+                              {/* Title + Rich Analytic Telemetry */}
+                              <div className="min-w-0 space-y-1">
+                                <span className="text-[13px] font-black text-on-surface leading-tight line-clamp-2 block">
                                   {goal.title}
                                 </span>
-                                <span className="text-[10px] font-mono tabular-nums text-on-surface-variant block truncate">
+                                <div className="text-[10px] font-mono tabular-nums font-bold text-on-surface truncate">
                                   {goal.category === 'finance' ? settings.currency : ''}
-                                  {current.toLocaleString()}/{goal.category === 'finance' ? settings.currency : ''}
+                                  {current.toLocaleString()} / {goal.category === 'finance' ? settings.currency : ''}
                                   {target.toLocaleString()} {goal.unit || ''}
-                                </span>
+                                </div>
+                                <div className="flex items-center gap-1 text-[9px] font-mono text-on-surface-variant tabular-nums truncate">
+                                  <span>
+                                    {remaining === 0
+                                      ? 'Target reached'
+                                      : `${goal.category === 'finance' ? settings.currency : ''}${remaining.toLocaleString()} left`}
+                                  </span>
+                                  {subtasksTotal > 0 && (
+                                    <>
+                                      <span>·</span>
+                                      <span>
+                                        {subtasksDone}/{subtasksTotal} tasks
+                                      </span>
+                                    </>
+                                  )}
+                                  {subtasksTotal === 0 && (
+                                    <>
+                                      <span>·</span>
+                                      <span>+{goal.xpReward || XP_PER_GOAL_STEP} XP</span>
+                                    </>
+                                  )}
+                                </div>
                               </div>
 
                               {/* Bottom Controls: Rearrange Arrows OR Quick Steppers + Bar */}
@@ -2856,7 +3019,7 @@ export default function App() {
                                   </button>
                                 </div>
                               ) : (
-                                <div className="space-y-1.5">
+                                <div className="space-y-1.5 pt-1 border-t border-outline-variant/25">
                                   <div className="flex items-center gap-1">
                                     <button
                                       type="button"
@@ -2902,6 +3065,11 @@ export default function App() {
                           const target = typeof goal.targetValue === 'number' && !isNaN(goal.targetValue) && goal.targetValue > 0 ? goal.targetValue : 1;
                           const current = typeof goal.currentValue === 'number' && !isNaN(goal.currentValue) ? Math.max(0, goal.currentValue) : 0;
                           const pct = Math.min(100, Math.max(0, Math.round((current / target) * 100)));
+                          const remaining = Math.max(0, target - current);
+                          const subtasksTotal = (goal.subtasks || []).length;
+                          const subtasksDone = (goal.subtasks || []).filter((s) => s.completed).length;
+                          const recentHistory = (goal.history || []).slice(-6);
+                          const maxHistVal = Math.max(target, ...recentHistory.map((h) => h.value || 0), 1);
 
                           return (
                             <motion.div
@@ -2916,13 +3084,17 @@ export default function App() {
                                 sound.playPop();
                                 triggerHaptic('light');
                               }}
-                              className="noir-card bg-surface-container-low border border-outline-variant/40 rounded-2xl p-3 shadow-xs space-y-2 transition-colors cursor-pointer hover:border-primary/50"
+                              className={`noir-card rounded-2xl border p-3.5 shadow-xs space-y-2.5 transition-all cursor-pointer ${
+                                pct === 100
+                                  ? 'bg-gradient-to-b from-surface-container to-surface-container-low border-primary/60 shadow-sm'
+                                  : 'bg-gradient-to-b from-surface to-surface-container-low border-outline-variant/45 hover:border-primary/60 hover:shadow-sm'
+                              }`}
                             >
-                              {/* Single Row: Icon, Title & Tabular Metrics, Quick Steppers, Chevron */}
-                              <div className="flex items-center justify-between gap-2">
+                              {/* Analytic Row: Icon, Title + Telemetry, Sparkbars + SVG Ring, Quick Steppers */}
+                              <div className="flex items-center justify-between gap-2.5">
                                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                   <div
-                                    className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${
+                                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
                                       pct === 100
                                         ? 'bg-primary text-on-primary border-primary'
                                         : 'bg-surface-container-high text-on-surface border-outline-variant/40'
@@ -2931,9 +3103,9 @@ export default function App() {
                                     <GoalIcon iconId={goal.icon} className="w-4 h-4" />
                                   </div>
 
-                                  <div className="min-w-0 flex-1">
+                                  <div className="min-w-0 flex-1 space-y-0.5">
                                     <div className="flex items-center gap-2 flex-wrap">
-                                      <span className="text-sm font-bold text-on-surface truncate">
+                                      <span className="text-sm font-black text-on-surface truncate">
                                         {goal.title}
                                       </span>
                                       {goal.linkedHabitId && (
@@ -2944,48 +3116,103 @@ export default function App() {
                                       )}
                                     </div>
 
-                                    <div className="flex items-center gap-1.5 mt-0.5 text-[11px] font-mono tabular-nums">
-                                      <span className="font-black text-on-surface">
-                                        {pct}%
-                                      </span>
-                                      <span className="text-on-surface-variant">·</span>
-                                      <span className="text-on-surface-variant truncate">
+                                    <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums truncate">
+                                      <span className="font-bold text-on-surface">
                                         {goal.category === 'finance' ? settings.currency : ''}
                                         {current.toLocaleString()} / {goal.category === 'finance' ? settings.currency : ''}
                                         {target.toLocaleString()} {goal.unit || 'units'}
                                       </span>
                                     </div>
+
+                                    <div className="flex items-center gap-1.5 text-[10px] font-mono text-on-surface-variant tabular-nums truncate">
+                                      <span>
+                                        {remaining === 0
+                                          ? 'Target reached'
+                                          : `${goal.category === 'finance' ? settings.currency : ''}${remaining.toLocaleString()} left`}
+                                      </span>
+                                      {subtasksTotal > 0 && (
+                                        <>
+                                          <span>·</span>
+                                          <span>
+                                            {subtasksDone}/{subtasksTotal} tasks
+                                          </span>
+                                        </>
+                                      )}
+                                      <span>·</span>
+                                      <span>+{goal.xpReward || XP_PER_GOAL_STEP} XP</span>
+                                    </div>
                                   </div>
                                 </div>
 
-                                {/* Compact Right Control Buttons: Minus, Plus, Chevron */}
-                                <div className="flex items-center gap-1 shrink-0">
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleUpdateGoalValue(goal.id, -1);
-                                    }}
-                                    disabled={current <= 0}
-                                    className="w-7 h-7 flex items-center justify-center rounded-lg bg-surface text-on-surface hover:bg-surface-container font-bold active:scale-95 transition-all border border-outline-variant/40 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                                    title="Subtract 1 unit (-1)"
-                                  >
-                                    <Minus className="w-3 h-3 stroke-[2.5]" />
-                                  </button>
+                                {/* Right: Sparkbars + SVG Completion Ring + Quick Steppers */}
+                                <div className="flex items-center gap-2 shrink-0">
+                                  {recentHistory.length > 1 && (
+                                    <div className="hidden xs:flex items-end gap-[2px] h-6" title="Recent progress trend">
+                                      {recentHistory.map((h, i) => {
+                                        const barPct = Math.max(20, Math.round(((h.value || 0) / maxHistVal) * 100));
+                                        return (
+                                          <div
+                                            key={`${h.date}-${i}`}
+                                            className={`w-[3px] rounded-full ${
+                                              i === recentHistory.length - 1 ? 'bg-primary' : 'bg-outline-variant/70'
+                                            }`}
+                                            style={{ height: `${barPct}%` }}
+                                          />
+                                        );
+                                      })}
+                                    </div>
+                                  )}
 
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleUpdateGoalValue(goal.id, 1);
-                                    }}
-                                    className="w-7 h-7 flex items-center justify-center rounded-lg bg-primary text-on-primary font-black active:scale-95 transition-all cursor-pointer shadow-xs hover:opacity-90"
-                                    title="Add 1 unit (+1)"
-                                  >
-                                    <Plus className="w-3 h-3 stroke-[3]" />
-                                  </button>
+                                  <div className="relative w-8 h-8 flex items-center justify-center">
+                                    <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
+                                      <path
+                                        className="text-surface-container-highest"
+                                        strokeWidth="3.5"
+                                        stroke="currentColor"
+                                        fill="none"
+                                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                      />
+                                      <path
+                                        className="text-primary transition-all duration-300"
+                                        strokeDasharray={`${pct}, 100`}
+                                        strokeLinecap="round"
+                                        strokeWidth="3.5"
+                                        stroke="currentColor"
+                                        fill="none"
+                                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                      />
+                                    </svg>
+                                    <span className="absolute text-[9px] font-mono font-black tabular-nums text-on-surface leading-none">
+                                      {pct}
+                                    </span>
+                                  </div>
 
-                                  <ChevronRight className="w-4 h-4 text-on-surface-variant opacity-60 ml-0.5" />
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleUpdateGoalValue(goal.id, -1);
+                                      }}
+                                      disabled={current <= 0}
+                                      className="w-8 h-8 flex items-center justify-center rounded-lg bg-surface text-on-surface hover:bg-surface-container font-bold active:scale-95 transition-all border border-outline-variant/40 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                                      title="Subtract 1 unit (-1)"
+                                    >
+                                      <Minus className="w-3.5 h-3.5 stroke-[2.5]" />
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleUpdateGoalValue(goal.id, 1);
+                                      }}
+                                      className="w-8 h-8 flex items-center justify-center rounded-lg bg-primary text-on-primary font-black active:scale-95 transition-all cursor-pointer shadow-xs hover:opacity-90"
+                                      title="Add 1 unit (+1)"
+                                    >
+                                      <Plus className="w-3.5 h-3.5 stroke-[3]" />
+                                    </button>
+                                  </div>
                                 </div>
                               </div>
 
@@ -3031,111 +3258,466 @@ export default function App() {
                   </>
                 )}
 
-                {/* TO-DO LIST TAB CONTENT - Pure Monochrome Task Cards */}
+                {/* TO-DO LIST TAB CONTENT - Analytic Monochrome 2-Per-Row Square Cards OR List Rows */}
                 {activeTab === 'todos' && (
                   <>
-                    <div className="space-y-2.5">
-                      {filteredTodos.map((todo, idx) => (
-                        <motion.div
-                          key={todo.id}
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.2, delay: Math.min(idx * 0.025, 0.22) }}
-                          className={`noir-card rounded-2xl border p-3 shadow-xs transition-colors flex items-center justify-between gap-2.5 ${
+                    {isRearranging || cardViewMode === 'grid' ? (
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {filteredTodos.map((todo, idx) => {
+                          const isDragTarget = dragOverId === todo.id && draggedId !== todo.id;
+                          const priorityLabel =
+                            todo.priority === 'high' ? 'High' : todo.priority === 'low' ? 'Low' : 'Normal';
+                          const priorityScore =
                             todo.completed
-                              ? 'bg-surface-container border-primary/40 opacity-85'
-                              : 'bg-surface-container-low border-outline-variant/40 hover:border-primary/50'
-                          }`}
-                        >
-                          <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                            <button
-                              type="button"
-                              onClick={() => handleToggleTodo(todo.id)}
-                              className={`w-7 h-7 mt-0.5 rounded-xl flex items-center justify-center shrink-0 border-2 transition-all cursor-pointer active:scale-90 ${
-                                todo.completed
-                                  ? 'bg-primary border-primary text-on-primary shadow-xs'
-                                  : 'border-outline-variant hover:border-primary text-transparent bg-surface'
-                              }`}
-                              title={todo.completed ? 'Mark as pending' : 'Complete task (+5 XP)'}
-                            >
-                              <Check
-                                className={`w-3.5 h-3.5 stroke-[3] transition-transform ${
-                                  todo.completed ? 'scale-100 text-on-primary' : 'scale-0'
-                                }`}
-                              />
-                            </button>
+                              ? 100
+                              : todo.priority === 'high'
+                              ? 100
+                              : todo.priority === 'medium'
+                              ? 65
+                              : 30;
+                          const prioritySegments = todo.priority === 'high' ? 3 : todo.priority === 'medium' ? 2 : 1;
 
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <div className="flex items-center gap-2 flex-wrap">
+                          let dueMeta = 'No deadline';
+                          let isOverdue = false;
+                          if (todo.dueDate) {
+                            const dueMs = new Date(`${todo.dueDate}T00:00:00Z`).getTime();
+                            const todayMs = new Date(`${todayStr}T00:00:00Z`).getTime();
+                            const diffDays = Math.round((dueMs - todayMs) / 86400000);
+                            if (diffDays < 0 && !todo.completed) {
+                              dueMeta = `${Math.abs(diffDays)}d overdue`;
+                              isOverdue = true;
+                            } else if (diffDays === 0) {
+                              dueMeta = 'Due today';
+                            } else if (diffDays === 1) {
+                              dueMeta = 'Tomorrow';
+                            } else if (diffDays > 1) {
+                              dueMeta = `${diffDays}d left`;
+                            } else {
+                              dueMeta = todo.dueDate.slice(5);
+                            }
+                          }
+
+                          const createdDay = todo.createdAt ? todo.createdAt.slice(0, 10) : todayStr;
+                          const ageText =
+                            todo.completed && todo.completedAt
+                              ? `Done ${todo.completedAt.slice(5, 10)}`
+                              : createdDay === todayStr
+                              ? 'Added today'
+                              : `Added ${createdDay.slice(5, 10)}`;
+
+                          return (
+                            <motion.div
+                              key={todo.id}
+                              layout
+                              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                              draggable={isRearranging}
+                              onDragStart={() => setDraggedId(todo.id)}
+                              onDragOver={(e) => {
+                                if (!isRearranging) return;
+                                e.preventDefault();
+                                setDragOverId(todo.id);
+                              }}
+                              onDragLeave={() => {
+                                if (dragOverId === todo.id) setDragOverId(null);
+                              }}
+                              onDrop={(e) => {
+                                e.preventDefault();
+                                if (isRearranging && draggedId) {
+                                  handleReorderTodoByIds(draggedId, todo.id);
+                                }
+                                setDraggedId(null);
+                                setDragOverId(null);
+                              }}
+                              onDragEnd={() => {
+                                setDraggedId(null);
+                                setDragOverId(null);
+                              }}
+                              onClick={() => {
+                                if (isRearranging) return;
+                                handleToggleTodo(todo.id);
+                              }}
+                              className={`noir-card relative min-h-[176px] rounded-2xl border p-3 shadow-xs flex flex-col justify-between gap-2 transition-all overflow-hidden ${
+                                isRearranging ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
+                              } ${
+                                isDragTarget
+                                  ? 'border-2 border-primary bg-surface-container-high scale-[1.02]'
+                                  : todo.completed
+                                  ? 'bg-gradient-to-b from-surface-container to-surface-container-low border-primary/60 shadow-sm'
+                                  : 'bg-gradient-to-b from-surface to-surface-container-low border-outline-variant/45 hover:border-primary/60 hover:shadow-sm'
+                              }`}
+                            >
+                              {/* Top Row: Quick Check / Order Handle + Micro Priority Ring & Actions */}
+                              <div className="flex items-center justify-between gap-1.5">
+                                {isRearranging ? (
+                                  <div className="flex items-center gap-1">
+                                    <span className="text-[10px] font-mono font-black px-1.5 py-0.5 rounded-md bg-primary text-on-primary">
+                                      #{idx + 1}
+                                    </span>
+                                    <GripVertical className="w-3.5 h-3.5 text-on-surface-variant" />
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleToggleTodo(todo.id);
+                                    }}
+                                    className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 border-2 transition-all cursor-pointer active:scale-90 ${
+                                      todo.completed
+                                        ? 'bg-primary border-primary text-on-primary shadow-xs'
+                                        : 'border-outline-variant hover:border-primary text-transparent bg-surface'
+                                    }`}
+                                    title={todo.completed ? 'Mark as pending' : 'Complete task (+5 XP)'}
+                                  >
+                                    <Check
+                                      className={`w-3.5 h-3.5 stroke-[3] transition-transform ${
+                                        todo.completed ? 'scale-100 text-on-primary' : 'scale-0'
+                                      }`}
+                                    />
+                                  </button>
+                                )}
+
+                                <div className="flex items-center gap-1 shrink-0">
+                                  {/* Micro SVG Completion / Priority Ring */}
+                                  <div className="relative w-7 h-7 flex items-center justify-center">
+                                    <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
+                                      <path
+                                        className="text-surface-container-highest"
+                                        strokeWidth="3.5"
+                                        stroke="currentColor"
+                                        fill="none"
+                                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                      />
+                                      <path
+                                        className="text-primary transition-all duration-300"
+                                        strokeDasharray={`${priorityScore}, 100`}
+                                        strokeLinecap="round"
+                                        strokeWidth="3.5"
+                                        stroke="currentColor"
+                                        fill="none"
+                                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                      />
+                                    </svg>
+                                    <span className="absolute text-[8px] font-mono font-black tabular-nums text-on-surface leading-none">
+                                      {todo.completed ? '100' : priorityLabel[0]}
+                                    </span>
+                                  </div>
+
+                                  {!isRearranging && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleCycleTodoPriority(todo.id);
+                                        }}
+                                        className={`w-7 h-7 rounded-lg flex items-center justify-center border transition-all cursor-pointer ${
+                                          todo.priority === 'high'
+                                            ? 'bg-primary text-on-primary border-primary'
+                                            : 'bg-surface-container-high text-on-surface border-outline-variant/40 hover:border-primary/60'
+                                        }`}
+                                        title={`Priority: ${priorityLabel} (tap to cycle)`}
+                                      >
+                                        <Flag className="w-3 h-3" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleDeleteTodo(todo.id);
+                                        }}
+                                        className="w-7 h-7 rounded-lg flex items-center justify-center bg-surface text-on-surface-variant hover:text-on-surface hover:bg-surface-container border border-outline-variant/40 transition-colors cursor-pointer"
+                                        title="Delete task"
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Title + Rich Analytic Telemetry */}
+                              <div className="min-w-0 space-y-1">
                                 <span
-                                  className={`text-sm font-bold break-words ${
-                                    todo.completed
+                                  className={`text-[13px] font-black leading-tight line-clamp-2 block ${
+                                    todo.completed && !isRearranging
                                       ? 'line-through text-on-surface-variant'
                                       : 'text-on-surface'
                                   }`}
                                 >
                                   {todo.title}
                                 </span>
-                              </div>
 
-                              {(todo.notes || todo.dueDate || todo.priority !== 'medium') && (
-                                <div className="flex items-center gap-2 flex-wrap text-[10px] font-mono text-on-surface-variant">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleCycleTodoPriority(todo.id)}
-                                    className={`font-black uppercase tracking-wider cursor-pointer hover:underline ${
+                                <div className="flex items-center gap-1 text-[10px] font-mono tabular-nums truncate">
+                                  <span
+                                    className={`font-black uppercase ${
                                       todo.priority === 'high'
                                         ? 'text-on-surface underline decoration-2 underline-offset-2'
                                         : 'text-on-surface-variant'
                                     }`}
-                                    title="Tap to cycle priority"
                                   >
-                                    {todo.priority === 'high'
-                                      ? 'High Priority'
-                                      : todo.priority === 'low'
-                                      ? 'Low'
-                                      : 'Normal'}
+                                    {priorityLabel}
+                                  </span>
+                                  <span className="text-on-surface-variant">·</span>
+                                  <span className="text-on-surface-variant">+{XP_PER_TODO} XP</span>
+                                </div>
+
+                                <div className="flex items-center gap-1 text-[9px] font-mono tabular-nums truncate text-on-surface-variant">
+                                  <span className={isOverdue ? 'font-black text-on-surface' : ''}>
+                                    {dueMeta}
+                                  </span>
+                                  <span>·</span>
+                                  <span>{ageText}</span>
+                                </div>
+
+                                {todo.notes && !isRearranging && (
+                                  <p className="text-[10px] text-on-surface-variant line-clamp-1 leading-tight">
+                                    {todo.notes}
+                                  </p>
+                                )}
+                              </div>
+
+                              {/* Bottom Controls: Rearrange Arrows OR Priority/Status Intensity Bar */}
+                              {isRearranging ? (
+                                <div className="flex items-center gap-1.5 pt-1">
+                                  <button
+                                    type="button"
+                                    disabled={idx === 0}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleMoveTodo(idx, -1);
+                                    }}
+                                    className="flex-1 h-8 rounded-lg bg-surface border border-outline-variant/50 text-on-surface hover:bg-primary hover:text-on-primary disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center cursor-pointer transition-colors"
+                                    title="Move earlier"
+                                  >
+                                    <ArrowLeft className="w-3.5 h-3.5 stroke-[2.5]" />
                                   </button>
-                                  {todo.dueDate && (
-                                    <>
-                                      <span>·</span>
-                                      <span className="tabular-nums">Due {todo.dueDate}</span>
-                                    </>
-                                  )}
-                                  {todo.notes && (
-                                    <>
-                                      <span>·</span>
-                                      <span className="font-sans truncate max-w-[180px]">{todo.notes}</span>
-                                    </>
-                                  )}
+                                  <button
+                                    type="button"
+                                    disabled={idx === filteredTodos.length - 1}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleMoveTodo(idx, 1);
+                                    }}
+                                    className="flex-1 h-8 rounded-lg bg-surface border border-outline-variant/50 text-on-surface hover:bg-primary hover:text-on-primary disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center cursor-pointer transition-colors"
+                                    title="Move later"
+                                  >
+                                    <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="space-y-1.5 pt-1 border-t border-outline-variant/25">
+                                  {/* 3-Segment Priority / Completion Analytic Meter */}
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-1 flex-1" title={`Priority level: ${priorityLabel}`}>
+                                      {[1, 2, 3].map((seg) => (
+                                        <div
+                                          key={seg}
+                                          className={`flex-1 h-1.5 rounded-full transition-colors ${
+                                            todo.completed
+                                              ? 'bg-primary noir-shimmer'
+                                              : seg <= prioritySegments
+                                              ? 'bg-primary'
+                                              : 'bg-surface-container-highest'
+                                          }`}
+                                        />
+                                      ))}
+                                    </div>
+                                    <span className="text-[9px] font-mono font-black tabular-nums text-on-surface shrink-0">
+                                      {todo.completed ? 'Done' : 'Open'}
+                                    </span>
+                                  </div>
                                 </div>
                               )}
-                            </div>
-                          </div>
+                            </motion.div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {filteredTodos.map((todo, idx) => {
+                          const priorityLabel =
+                            todo.priority === 'high' ? 'High' : todo.priority === 'low' ? 'Low' : 'Normal';
+                          const priorityScore =
+                            todo.completed
+                              ? 100
+                              : todo.priority === 'high'
+                              ? 100
+                              : todo.priority === 'medium'
+                              ? 65
+                              : 30;
+                          const prioritySegments = todo.priority === 'high' ? 3 : todo.priority === 'medium' ? 2 : 1;
 
-                          <div className="flex items-center gap-1 shrink-0">
-                            {todo.priority === 'medium' && !todo.notes && !todo.dueDate && (
-                              <button
-                                type="button"
-                                onClick={() => handleCycleTodoPriority(todo.id)}
-                                className="w-9 h-9 rounded-xl flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
-                                title="Set priority (Normal)"
-                              >
-                                <Flag className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteTodo(todo.id)}
-                              className="w-9 h-9 rounded-xl flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
-                              title="Delete task"
+                          let dueMeta = 'No deadline';
+                          let isOverdue = false;
+                          if (todo.dueDate) {
+                            const dueMs = new Date(`${todo.dueDate}T00:00:00Z`).getTime();
+                            const todayMs = new Date(`${todayStr}T00:00:00Z`).getTime();
+                            const diffDays = Math.round((dueMs - todayMs) / 86400000);
+                            if (diffDays < 0 && !todo.completed) {
+                              dueMeta = `${Math.abs(diffDays)}d overdue`;
+                              isOverdue = true;
+                            } else if (diffDays === 0) {
+                              dueMeta = 'Due today';
+                            } else if (diffDays === 1) {
+                              dueMeta = 'Tomorrow';
+                            } else if (diffDays > 1) {
+                              dueMeta = `${diffDays}d left`;
+                            } else {
+                              dueMeta = todo.dueDate.slice(5);
+                            }
+                          }
+
+                          const createdDay = todo.createdAt ? todo.createdAt.slice(0, 10) : todayStr;
+                          const ageText =
+                            todo.completed && todo.completedAt
+                              ? `Done ${todo.completedAt.slice(5, 10)}`
+                              : createdDay === todayStr
+                              ? 'Added today'
+                              : `Added ${createdDay.slice(5, 10)}`;
+
+                          return (
+                            <motion.div
+                              key={todo.id}
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ duration: 0.2, delay: Math.min(idx * 0.025, 0.22) }}
+                              className={`noir-card rounded-2xl border p-3.5 shadow-xs space-y-2.5 transition-all ${
+                                todo.completed
+                                  ? 'bg-gradient-to-b from-surface-container to-surface-container-low border-primary/60 shadow-sm'
+                                  : 'bg-gradient-to-b from-surface to-surface-container-low border-outline-variant/45 hover:border-primary/60 hover:shadow-sm'
+                              }`}
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </motion.div>
-                      ))}
-                    </div>
+                              <div className="flex items-center justify-between gap-2.5">
+                                <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleTodo(todo.id)}
+                                    className={`w-7 h-7 mt-0.5 rounded-xl flex items-center justify-center shrink-0 border-2 transition-all cursor-pointer active:scale-90 ${
+                                      todo.completed
+                                        ? 'bg-primary border-primary text-on-primary shadow-xs'
+                                        : 'border-outline-variant hover:border-primary text-transparent bg-surface'
+                                    }`}
+                                    title={todo.completed ? 'Mark as pending' : 'Complete task (+5 XP)'}
+                                  >
+                                    <Check
+                                      className={`w-3.5 h-3.5 stroke-[3] transition-transform ${
+                                        todo.completed ? 'scale-100 text-on-primary' : 'scale-0'
+                                      }`}
+                                    />
+                                  </button>
+
+                                  <div className="min-w-0 flex-1 space-y-0.5">
+                                    <span
+                                      className={`text-sm font-black break-words block ${
+                                        todo.completed
+                                          ? 'line-through text-on-surface-variant'
+                                          : 'text-on-surface'
+                                      }`}
+                                    >
+                                      {todo.title}
+                                    </span>
+
+                                    <div className="flex items-center gap-1.5 flex-wrap text-[10px] font-mono text-on-surface-variant tabular-nums">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleCycleTodoPriority(todo.id)}
+                                        className={`font-black uppercase tracking-wider cursor-pointer hover:underline ${
+                                          todo.priority === 'high'
+                                            ? 'text-on-surface underline decoration-2 underline-offset-2'
+                                            : 'text-on-surface-variant'
+                                        }`}
+                                        title="Tap to cycle priority"
+                                      >
+                                        {priorityLabel} Priority
+                                      </button>
+                                      <span>·</span>
+                                      <span className={isOverdue ? 'font-black text-on-surface' : ''}>
+                                        {dueMeta}
+                                      </span>
+                                      <span>·</span>
+                                      <span>{ageText}</span>
+                                      <span>·</span>
+                                      <span>+{XP_PER_TODO} XP</span>
+                                    </div>
+
+                                    {todo.notes && (
+                                      <p className="text-[11px] text-on-surface-variant truncate">
+                                        {todo.notes}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <div className="relative w-8 h-8 flex items-center justify-center">
+                                    <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
+                                      <path
+                                        className="text-surface-container-highest"
+                                        strokeWidth="3.5"
+                                        stroke="currentColor"
+                                        fill="none"
+                                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                      />
+                                      <path
+                                        className="text-primary transition-all duration-300"
+                                        strokeDasharray={`${priorityScore}, 100`}
+                                        strokeLinecap="round"
+                                        strokeWidth="3.5"
+                                        stroke="currentColor"
+                                        fill="none"
+                                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                      />
+                                    </svg>
+                                    <span className="absolute text-[8px] font-mono font-black tabular-nums text-on-surface leading-none">
+                                      {todo.completed ? '100' : priorityLabel[0]}
+                                    </span>
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCycleTodoPriority(todo.id)}
+                                    className={`w-8 h-8 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
+                                      todo.priority === 'high'
+                                        ? 'bg-primary text-on-primary border-primary'
+                                        : 'bg-surface text-on-surface-variant hover:text-on-surface hover:bg-surface-container border-outline-variant/40'
+                                    }`}
+                                    title={`Priority: ${priorityLabel} (tap to cycle)`}
+                                  >
+                                    <Flag className="w-3.5 h-3.5" />
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteTodo(todo.id)}
+                                    className="w-8 h-8 rounded-xl flex items-center justify-center bg-surface text-on-surface-variant hover:text-on-surface hover:bg-surface-container border border-outline-variant/40 transition-colors cursor-pointer"
+                                    title="Delete task"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              {/* 3-Segment Priority / Completion Analytic Meter */}
+                              <div className="flex items-center gap-1">
+                                {[1, 2, 3].map((seg) => (
+                                  <div
+                                    key={seg}
+                                    className={`flex-1 h-1.5 rounded-full transition-colors ${
+                                      todo.completed
+                                        ? 'bg-primary noir-shimmer'
+                                        : seg <= prioritySegments
+                                        ? 'bg-primary'
+                                        : 'bg-surface-container-highest'
+                                    }`}
+                                  />
+                                ))}
+                              </div>
+                            </motion.div>
+                          );
+                        })}
+                      </div>
+                    )}
 
                     {filteredTodos.length === 0 && todos.length > 0 && (
                       <div className="text-center py-8 bg-surface-container-low rounded-3xl border border-outline-variant/40 p-5 space-y-2.5">
