@@ -167,6 +167,32 @@ export function calculateStreak(completedDates: string[]): number {
 }
 
 /**
+ * Calculates the longest consecutive-day streak across all completed dates (supports retroactive entries).
+ */
+export function calculateBestStreak(completedDates: string[]): number {
+  if (!completedDates || completedDates.length === 0) return 0;
+
+  const uniqueSorted = Array.from(new Set(completedDates)).sort();
+  let best = 1;
+  let current = 1;
+
+  for (let i = 1; i < uniqueSorted.length; i++) {
+    const prevMs = new Date(`${uniqueSorted[i - 1]}T00:00:00Z`).getTime();
+    const currMs = new Date(`${uniqueSorted[i]}T00:00:00Z`).getTime();
+    const diffDays = Math.round((currMs - prevMs) / 86400000);
+
+    if (diffDays === 1) {
+      current += 1;
+      if (current > best) best = current;
+    } else if (diffDays > 1) {
+      current = 1;
+    }
+  }
+
+  return best;
+}
+
+/**
  * Returns the current week's 7 days (Monday to Sunday)
  */
 export function getCurrentWeekDays(): {

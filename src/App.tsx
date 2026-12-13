@@ -16,6 +16,7 @@ import {
   calculateLevelProgress,
   getRankInfo,
   calculateStreak,
+  calculateBestStreak,
   getCurrentWeekDays,
   XP_PER_HABIT,
   XP_PER_GOAL_STEP,
@@ -460,8 +461,12 @@ export default function App() {
     );
   };
 
-  // Toggle Habit completion for today (+10 XP or custom habit xpPerSet)
-  const handleToggleHabit = (habitId: string) => {
+  // Toggle Habit completion for today or a previous calendar date (+10 XP or custom habit xpPerSet)
+  const handleToggleHabit = (habitId: string, targetDateStr: string = todayStr) => {
+    const dateKey = targetDateStr || todayStr;
+    if (dateKey > todayStr) return;
+
+    const isToday = dateKey === todayStr;
     let wasChecked = false;
     let xpChange = 0;
     let habitTitle = '';
@@ -474,27 +479,35 @@ export default function App() {
       const target = habit.targetValue || 30;
       const setXp = habit.xpPerSet || (habit.unit === 'videos' ? 50 : XP_PER_HABIT);
 
-      const isAlreadyCompleted = (habit.completedDates || []).includes(todayStr);
+      const isAlreadyCompleted = (habit.completedDates || []).includes(dateKey);
       wasChecked = !isAlreadyCompleted;
 
       let updatedDates = [...(habit.completedDates || [])];
+      const progressHistory = { ...(habit.progressHistory || {}) };
       let todayProgress = typeof habit.todayProgress === 'number' ? habit.todayProgress : 0;
 
       if (wasChecked) {
-        if (!updatedDates.includes(todayStr)) updatedDates.push(todayStr);
-        todayProgress = Math.max(todayProgress, target);
+        if (!updatedDates.includes(dateKey)) updatedDates.push(dateKey);
+        updatedDates.sort();
+        const existingDateProgress = typeof progressHistory[dateKey] === 'number' ? progressHistory[dateKey] : 0;
+        const loggedProgress = Math.max(existingDateProgress, target);
+        progressHistory[dateKey] = loggedProgress;
+        if (isToday) {
+          todayProgress = Math.max(todayProgress, target);
+        }
         xpChange = setXp;
       } else {
-        updatedDates = updatedDates.filter((d) => d !== todayStr);
-        todayProgress = 0;
+        updatedDates = updatedDates.filter((d) => d !== dateKey);
+        progressHistory[dateKey] = 0;
+        if (isToday) {
+          todayProgress = 0;
+        }
         xpChange = -setXp;
       }
 
-      const progressHistory = { ...(habit.progressHistory || {}) };
-      progressHistory[todayStr] = todayProgress;
-
       const streakDays = calculateStreak(updatedDates);
-      const bestStreak = Math.max(habit.bestStreak || 0, streakDays);
+      const historicalBest = calculateBestStreak(updatedDates);
+      const bestStreak = Math.max(habit.bestStreak || 0, streakDays, historicalBest);
 
       return {
         ...habit,
@@ -511,17 +524,90 @@ export default function App() {
     if (wasChecked) {
       sound.playPop();
       triggerHaptic('success');
-      handleAdjustXp(xpChange, `${habitTitle} completed`);
+      handleAdjustXp(xpChange, isToday ? `${habitTitle} completed` : `${habitTitle} logged for ${dateKey}`);
       if (linkedGoalIdToSync) {
         handleUpdateGoalValue(linkedGoalIdToSync, 1);
       }
     } else {
       sound.playPop();
       triggerHaptic('light');
-      handleAdjustXp(xpChange, `${habitTitle} uncompleted`);
+      handleAdjustXp(xpChange, isToday ? `${habitTitle} uncompleted` : `${habitTitle} removed for ${dateKey}`);
       if (linkedGoalIdToSync) {
         handleUpdateGoalValue(linkedGoalIdToSync, -1);
       }
+    }
+  };
+
+  // Mark all missing habits as completed for a specific past or current date
+  const handleMarkAllMissingHabitsForDate = (targetDateStr: string) => {
+    if (!targetDateStr || targetDateStr > todayStr) return;
+
+    const isToday = targetDateStr === todayStr;
+    let totalXpEarned = 0;
+    let newlyLoggedCount = 0;
+    const linkedGoalIds: string[] = [];
+
+    const newHabits = habits.map((habit) => {
+      if ((habit.completedDates || []).includes(targetDateStr)) return habit;
+
+      newlyLoggedCount += 1;
+      const target = habit.targetValue || 30;
+      const setXp = habit.xpPerSet || (habit.unit === 'videos' ? 50 : XP_PER_HABIT);
+      totalXpEarned += setXp;
+      if (habit.linkedGoalId) linkedGoalIds.push(habit.linkedGoalId);
+
+      const updatedDates = [...(habit.completedDates || []), targetDateStr].sort();
+      const progressHistory = { ...(habit.progressHistory || {}) };
+      const existingDateProgress = typeof progressHistory[targetDateStr] === 'number' ? progressHistory[targetDateStr] : 0;
+      progressHistory[targetDateStr] = Math.max(existingDateProgress, target);
+
+      const todayProgress = isToday
+        ? Math.max(typeof habit.todayProgress === 'number' ? habit.todayProgress : 0, target)
+        : habit.todayProgress;
+
+      const streakDays = calculateStreak(updatedDates);
+      const historicalBest = calculateBestStreak(updatedDates);
+      const bestStreak = Math.max(habit.bestStreak || 0, streakDays, historicalBest);
+
+      return {
+        ...habit,
+        todayProgress,
+        progressHistory,
+        completedDates: updatedDates,
+        streakDays,
+        bestStreak,
+      };
+    });
+
+    if (newlyLoggedCount === 0) return;
+
+    updateHabits(newHabits);
+    sound.playSuccessChime();
+    triggerHaptic('success');
+
+    if (totalXpEarned > 0) {
+      handleAdjustXp(totalXpEarned, `${newlyLoggedCount} habits logged for ${targetDateStr}`);
+    }
+
+    if (linkedGoalIds.length > 0) {
+      const updatedGoals = goals.map((goal) => {
+        const increments = linkedGoalIds.filter((id) => id === goal.id).length;
+        if (increments === 0) return goal;
+        const newVal = Math.max(0, goal.currentValue + increments);
+        const history = [...(goal.history || [])];
+        const histIdx = history.findIndex((h) => h.date === targetDateStr);
+        if (histIdx >= 0) {
+          history[histIdx] = { ...history[histIdx], value: Math.max(history[histIdx].value, newVal) };
+        } else {
+          history.push({ date: targetDateStr, value: newVal });
+        }
+        const completedDates = [...(goal.completedDates || [])];
+        if (newVal >= goal.targetValue && !completedDates.includes(targetDateStr)) {
+          completedDates.push(targetDateStr);
+        }
+        return { ...goal, currentValue: newVal, history, completedDates };
+      });
+      updateGoals(updatedGoals);
     }
   };
 
@@ -1525,9 +1611,11 @@ export default function App() {
               goals={goals}
               habits={habits}
               selectedGoalId={calendarGoalId}
+              todayStr={todayStr}
               onBack={() => setScreenView('dashboard')}
               currency={settings.currency}
-              onToggleHabit={handleToggleHabit}
+              onToggleHabitForDate={handleToggleHabit}
+              onMarkAllMissingHabitsForDate={handleMarkAllMissingHabitsForDate}
             />
           )}
 
